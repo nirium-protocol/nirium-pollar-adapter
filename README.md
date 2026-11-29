@@ -249,9 +249,36 @@ const stop = anchorOnTransactionSuccess(pollar, adapter, {
 });
 ```
 
-The receipt carries only `chain`, `network`, `hash` and `observedAt` (no app id), because what goes into IPFS is not deleted. Pollar replays the current state when you subscribe, so the function deduplicates by hash inside the process. It does not deduplicate across restarts: the same hash can be anchored twice. A failed anchor goes to `onError` and never throws into Pollar's listener; the hash can be retried when Pollar sends it again. Options: `chain` (default `"stellar"`), `tag` (default `"pollar-tx"`), `onError`.
+The receipt carries only `chain`, `network`, `hash` and `observedAt` (no app id), because what goes into IPFS is not deleted. Pollar replays the current state when you subscribe, so the function deduplicates by hash inside the process. It does not deduplicate across restarts: the same hash can be anchored twice. A failed anchor goes to `onError` and never throws into Pollar's listener; the hash can be retried when Pollar sends it again. Options: `chain` (default `"stellar"`), `tag` (default `"pollar-tx"`), `onError`, `context`, `contextDigestOnly`.
 
-**What this receipt adds:** the transaction itself is already on the ledger, so this record only shows that your app observed it, at the time its own clock gave. To make a receipt worth more than the ledger, bind the transaction to something only you hold: call `adapter.anchorAuditRecord()` yourself with the hash of your order or request ID next to `txHash`.
+**What this receipt adds:** the transaction itself is already on the ledger, so without context this record only shows that your app observed it, at the time its own clock gave. A receipt is worth more than the ledger when it carries what the payer saw **before** paying: the order or quote id, the amount and asset, and who approved it. Pass it with `context`, and sign with your app's key (`attester`, below):
+
+```ts
+import { Keypair } from "@stellar/stellar-sdk";
+import { createNiriumAdapter, anchorOnTransactionSuccess, keypairAttester } from "nirium-pollar-adapter";
+
+// Your app's own key, kept on your server. Never the user's key.
+const adapter = createNiriumAdapter({
+  signer,
+  network: "stellar:pubnet",
+  attester: keypairAttester(Keypair.fromSecret(process.env.APP_RECEIPT_KEY!), "my-app"),
+});
+
+anchorOnTransactionSuccess(pollar, adapter, {
+  // Return what the payer saw before paying. No personal data: IPFS is not deleted.
+  context: (state) => orders.byTxHash(state.hash),
+  onError: (err, hash) => console.error("anchor failed", hash, err),
+});
+```
+
+- The context goes **inside** the anchored record, so it is covered by the record's hash and by your signature. It never travels next to it: `txHash` and `tag` are node metadata, outside the signature.
+- If you pass `context` and it returns nothing (or an empty object), **nothing is anchored** and `onError` gets a `MissingReceiptContextError`. An optional context ends up as a missing context.
+- `contextDigestOnly: true` puts only `contextSha256` (sha-256 of `JSON.stringify(context)`) in the record. You keep the context yourself and show it when there is a dispute; anyone can hash it and compare.
+- With `attester`, every `anchorAuditRecord()` call is signed with `nirium-audit-v1:<content_sha256>`, the statement the node checks, and the call throws if the node does not confirm the same key in `attestedBy`. `receiptContentSha256()` and `attestReceipt()` are exported if you want to sign elsewhere.
+
+**Live check, 2026-11-29, testnet.** A record with `context` inside, signed by a fresh app key through `attester`, anchored as [`QmYEodovqiwJeGtsN4cHnMwm5ouXzG2VSUFtvigHNfqMdU`](https://nirium.xyz/verify?cid=QmYEodovqiwJeGtsN4cHnMwm5ouXzG2VSUFtvigHNfqMdU). `npx nirium-cli verify` gives `HASH: MATCH`, `SIGNATURE: VALID` (signed by `GBXUB25F...J46C`, agent id `pollar-context-selftest`) and `VERIFICATION PASSED`. This is a Nirium self-test, not third-party use.
+
+**What it still does not prove:** a receipt proves the saved record was not changed after it was anchored, and which key declared it. It never proves the underlying claim was right. It also does not check the record against the transaction on-chain; that is a separate verifier step.
 
 Checked against `@pollar/core` 0.11.4 and 0.12.0 in CI.
 
