@@ -436,6 +436,11 @@ export interface NiriumAdapterConfig {
   rpcUrl?: string;
   /** fetch a envolver (para tests o runtimes sin fetch global). */
   fetchImpl?: typeof fetch;
+  /**
+   * Llave de la app para firmar cada recibo (ver keypairAttester). Opcional.
+   * Corre donde viva esa llave, normalmente tu servidor, no el navegador.
+   */
+  attester?: ReceiptAttester;
 }
 
 export interface AuditAnchorInput {
@@ -443,8 +448,84 @@ export interface AuditAnchorInput {
   hash?: string;
   /** JSON pequeño (≤8KB). No metas datos personales: IPFS no se borra. */
   record?: Record<string, unknown>;
+  /**
+   * Metadato del nodo, FUERA de la firma. Lo que tenga que probarse (el pago,
+   * la orden, la cotización) va dentro de `record`, no aquí.
+   */
   txHash?: string;
   tag?: string;
+  /** Quién declara el registro. Si no se pasa y hay `attester`, se firma solo. */
+  agent?: AgentAttestation;
+}
+
+/** Firma ed25519 sobre `nirium-audit-v1:<content_sha256>`, la que verifica el nodo. */
+export interface AgentAttestation {
+  /** Dirección Stellar (G...) de la llave que firma. */
+  key: string;
+  /** Firma en base64. */
+  signature: string;
+  /** Etiqueta libre, máximo 64 caracteres. */
+  id?: string;
+}
+
+/**
+ * La llave de la APP (nunca la del usuario) con la que se firma cada recibo.
+ * Con ella el recibo dice quién lo emitió, y el contexto queda dentro de lo firmado.
+ */
+export interface ReceiptAttester {
+  publicKey: string;
+  sign(message: Uint8Array): Uint8Array | Promise<Uint8Array>;
+  id?: string;
+}
+
+/** Atajo para un Keypair de @stellar/stellar-sdk (u otro con publicKey() y sign()). */
+export function keypairAttester(
+  keypair: { publicKey(): string; sign(data: any): Uint8Array },
+  id?: string,
+): ReceiptAttester {
+  return { publicKey: keypair.publicKey(), sign: (m) => keypair.sign(m), id };
+}
+
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+/**
+ * El `content_sha256` que calcula el nodo: el `hash` normalizado si viene, si no
+ * sha-256 de `JSON.stringify(record)`. Funciona en Node 22+ y en el navegador.
+ */
+export async function receiptContentSha256(
+  input: Pick<AuditAnchorInput, "hash" | "record">,
+): Promise<string> {
+  if (typeof input.hash === "string") {
+    return input.hash.replace(/^sha-?256:/i, "").toLowerCase();
+  }
+  if (input.record && typeof input.record === "object") {
+    const data = new TextEncoder().encode(JSON.stringify(input.record));
+    const digest = await globalThis.crypto.subtle.digest("SHA-256", data);
+    return bytesToHex(new Uint8Array(digest));
+  }
+  throw new Error("receiptContentSha256: pasa `hash` o `record`.");
+}
+
+/** Firma un recibo con la llave de la app, tal como lo verifica el nodo. */
+export async function attestReceipt(
+  input: Pick<AuditAnchorInput, "hash" | "record">,
+  attester: ReceiptAttester,
+): Promise<AgentAttestation> {
+  const sha = await receiptContentSha256(input);
+  const signature = await attester.sign(new TextEncoder().encode(`nirium-audit-v1:${sha}`));
+  return {
+    key: attester.publicKey,
+    signature: bytesToBase64(signature),
+    ...(attester.id ? { id: attester.id } : {}),
+  };
 }
 
 export function createNiriumAdapter(config: NiriumAdapterConfig) {
@@ -520,18 +601,29 @@ export function createNiriumAdapter(config: NiriumAdapterConfig) {
    * mueve fondos, funciona en mainnet hoy. Se anclan HASHES, no PII.
    */
   async function anchorAuditRecord(input: AuditAnchorInput): Promise<{ cid: string } & Record<string, unknown>> {
+    const agent =
+      input.agent ?? (config.attester ? await attestReceipt(input, config.attester) : undefined);
     const res = await baseFetch(`${agentBaseUrl}/api/audit/log`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         ...input,
+        ...(agent ? { agent } : {}),
         network: isPubnet(network) ? "mainnet" : "testnet",
       }),
     });
     if (!res.ok) {
       throw new Error(`audit/log respondió HTTP ${res.status}: ${await res.text()}`);
     }
-    return res.json() as Promise<{ cid: string } & Record<string, unknown>>;
+    const out = (await res.json()) as { cid: string } & Record<string, unknown>;
+    // Si firmamos, el nodo tiene que confirmar la misma llave; si no, el recibo
+    // no dice lo que creemos que dice.
+    if (agent && out.attestedBy !== agent.key) {
+      throw new Error(
+        `audit/log no confirmó la firma de ${agent.key} (attestedBy: ${String(out.attestedBy)}).`,
+      );
+    }
+    return out;
   }
 
   /**
@@ -578,9 +670,13 @@ export type NiriumAdapter = ReturnType<typeof createNiriumAdapter>;
 // reenvia otra vez. Por eso se deduplica por hash dentro del proceso. No hay
 // deduplicacion entre reinicios: un mismo hash puede anclarse dos veces.
 //
-// Lo que entra a IPFS no se borra, asi que el recibo lleva solo lo minimo que
-// Pollar sugiere: chain, network, hash y observedAt. Nada de id de app ni del
-// contexto de la transaccion.
+// Lo que entra a IPFS no se borra, asi que por defecto el recibo lleva solo lo
+// minimo que Pollar sugiere: chain, network, hash y observedAt.
+//
+// Con `context`, el recibo lleva ademas lo que el pagador vio ANTES de pagar
+// (orden, cotizacion, monto, quien aprobo), DENTRO del registro anclado, nunca
+// al lado. Si la app no lo da, no se ancla nada: un contexto opcional termina
+// siendo un contexto que falta (punto de pollar-xyz/pollar#95).
 
 /** Lo unico que se necesita del cliente de Pollar. */
 export interface PollarTransactionEvents {
@@ -596,6 +692,34 @@ export interface AnchorOnSuccessOptions {
   now?: () => number;
   /** Se llama si el anclaje falla. El listener de Pollar nunca lanza. */
   onError?: (error: unknown, hash: string) => void;
+  /**
+   * Contexto del pago, el que decide una disputa: lo que el pagador vio antes de
+   * pagar (id de orden o cotización, monto, activo, quién aprobó). Va dentro del
+   * registro. Si se pasa y devuelve vacío, no se ancla y onError recibe
+   * MissingReceiptContextError. Nada de datos personales: IPFS no se borra.
+   */
+  context?: (
+    state: any,
+  ) => Record<string, unknown> | null | undefined | Promise<Record<string, unknown> | null | undefined>;
+  /**
+   * true: el registro lleva solo `contextSha256` (sha-256 de JSON.stringify del
+   * contexto). Tú guardas el contexto y lo muestras cuando haga falta.
+   */
+  contextDigestOnly?: boolean;
+}
+
+/** El recibo pedía contexto y la app no lo dio: no se ancló nada. */
+export class MissingReceiptContextError extends Error {
+  readonly hash: string;
+  constructor(hash: string) {
+    super(`anchorOnTransactionSuccess: no hay contexto para ${hash}; no se ancló el recibo.`);
+    this.name = "MissingReceiptContextError";
+    this.hash = hash;
+  }
+}
+
+function isNonEmptyObject(v: unknown): v is Record<string, unknown> {
+  return !!v && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length > 0;
 }
 
 /**
@@ -619,16 +743,26 @@ export function anchorOnTransactionSuccess(
     const hash: string = state.hash;
     if (seen.has(hash)) return;
     seen.add(hash);
-    const record = {
-      chain: options.chain ?? "stellar",
-      network: isPubnet(adapter.network) ? "mainnet" : "testnet",
-      hash,
-      observedAt: new Date(now()).toISOString(),
-    };
+    const observedAt = new Date(now()).toISOString();
     Promise.resolve()
-      .then(() =>
-        adapter.anchorAuditRecord({ record, txHash: hash, tag: options.tag ?? "pollar-tx" }),
-      )
+      .then(async () => {
+        const record: Record<string, unknown> = {
+          chain: options.chain ?? "stellar",
+          network: isPubnet(adapter.network) ? "mainnet" : "testnet",
+          hash,
+          observedAt,
+        };
+        if (options.context) {
+          const ctx = await options.context(state);
+          if (!isNonEmptyObject(ctx)) throw new MissingReceiptContextError(hash);
+          if (options.contextDigestOnly) {
+            record.contextSha256 = await receiptContentSha256({ record: ctx });
+          } else {
+            record.context = ctx;
+          }
+        }
+        return adapter.anchorAuditRecord({ record, txHash: hash, tag: options.tag ?? "pollar-tx" });
+      })
       .catch((err) => {
         // Si falla, se permite reintentar con el mismo hash cuando Pollar lo reenvie.
         seen.delete(hash);
