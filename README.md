@@ -313,7 +313,7 @@ This package does not follow that pattern, on purpose. An x402 payment is not a 
 In practice:
 
 - You use `createNiriumAdapter` directly. It is not registered under `PollarProvider adapters`, and there is no `createPollarAdapterHook` hook for it.
-- Nirium operations that do return an unsigned transaction (treasury, payouts) are not exposed here as `AdapterFn`s. They are invite-only on mainnet and outside the scope of this package.
+- Nirium operations that returned an unsigned transaction (treasury, payouts) were never exposed here as `AdapterFn`s. Both were tested only with the Nirium team's own funds and discontinued on 30 Nov 2026.
 - A registry-pattern version of the payment flow is not shipped. Whether one is possible depends on how an adapter could hand back a signed authorization entry instead of a transaction. That is an open design question, not a plan.
 
 Checked on 2026-10-12 against the published `@pollar/core` 0.11.4 and `@pollar/react` 0.11.4 packages, not their docs. CI runs a contract test against the real `@pollar/core` 0.11.4 and 0.12.0 (`test/pollar-contract.test.mjs` and a compile-time check in `test/pollar-contract.types.ts`), so a change in the shape this package relies on fails the build.
@@ -324,9 +324,7 @@ Checked on 2026-10-12 against the published `@pollar/core` 0.11.4 and `@pollar/r
 |---|---|
 | x402 Settlement | ✅ mainnet |
 | Audit Trail (IPFS) | ✅ mainnet |
-| Treasury vault (DeFindex, client-owned), Nirium signs and executes | ✅ mainnet, invite-only until a written legal opinion |
-| Treasury vault, propose only, you sign | ✅ testnet, open; mainnet, invite-only (`POST /api/treasury/rebalance/propose`, not yet wrapped by this adapter) |
-| Nirium's own NiriumVault | audit-gated, testnet only |
+| Treasury and Payouts | not part of this package; tested only with the Nirium team's own funds and discontinued on 30 Nov 2026 |
 | MPP session channels | disabled on both networks (`channel.enabled: false` in `/api/v1/mpp/info`): a channel deposit would be temporary custody, so it waits on the same audit gate |
 
 Nirium never holds customer funds. The user's signature is the authorization; independent partners execute any financial settlement.
