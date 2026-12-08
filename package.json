@@ -1,6 +1,6 @@
 {
   "name": "nirium-pollar-adapter",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Let Pollar users who sign in with email or Google pay per request (x402) on Stellar and get a receipt anyone can verify. The facilitator sponsors network fees.",
   "type": "module",
   "main": "dist/index.js",
@@ -19,6 +19,7 @@
     "prepublishOnly": "npm run build"
   },
   "dependencies": {
+    "@noble/post-quantum": "^0.7.1",
     "@stellar/stellar-sdk": "^16.4.1",
     "@x402/core": "2.31.0",
     "@x402/fetch": "2.31.0",

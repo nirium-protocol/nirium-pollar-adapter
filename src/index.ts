@@ -441,6 +441,13 @@ export interface NiriumAdapterConfig {
    * Corre donde viva esa llave, normalmente tu servidor, no el navegador.
    */
   attester?: ReceiptAttester;
+  /**
+   * Llave post-cuántica (ML-DSA-65) de la app, ver mlDsa65Attester. Opcional y
+   * solo junto con `attester`: firma el mismo enunciado. Cuenta solo si la
+   * cuenta del `attester` registró esta llave antes del recibo
+   * (`nirium pq register`, nirium-cli 4.2.0+).
+   */
+  pqAttester?: PqReceiptAttester;
 }
 
 export interface AuditAnchorInput {
@@ -456,6 +463,43 @@ export interface AuditAnchorInput {
   tag?: string;
   /** Quién declara el registro. Si no se pasa y hay `attester`, se firma solo. */
   agent?: AgentAttestation;
+  /** Firma post-cuántica ya hecha (attestPqReceipt). Si no se pasa y hay `pqAttester`, se firma sola. */
+  pq?: PqAttestation;
+}
+
+/** Segunda firma, ML-DSA-65 (NIST FIPS 204), sobre el mismo `nirium-audit-v1:<content_sha256>`. */
+export interface PqAttestation {
+  alg: "ml-dsa-65";
+  /** Llave pública ML-DSA-65 en base64 (1,952 bytes). */
+  key: string;
+  /** Firma en base64 (3,309 bytes). */
+  signature: string;
+}
+
+/** La llave post-cuántica de la APP. Nunca la del usuario. */
+export interface PqReceiptAttester {
+  /** Llave pública ML-DSA-65 cruda. */
+  publicKey: Uint8Array;
+  sign(message: Uint8Array): Uint8Array | Promise<Uint8Array>;
+}
+
+/**
+ * Llave ML-DSA-65 a partir de una semilla de 32 bytes (Uint8Array o 64 hex),
+ * la misma que guarda `nirium pq keygen`. La semilla no sale de este proceso.
+ */
+export async function mlDsa65Attester(seed: Uint8Array | string): Promise<PqReceiptAttester> {
+  const bytes = typeof seed === "string" ? hexToBytes(seed) : seed;
+  if (bytes.length !== 32) throw new Error("mlDsa65Attester: la semilla debe tener 32 bytes (64 hex).");
+  const { ml_dsa65 } = await import("@noble/post-quantum/ml-dsa.js");
+  const { publicKey, secretKey } = ml_dsa65.keygen(bytes);
+  return { publicKey, sign: (m: Uint8Array) => ml_dsa65.sign(m, secretKey) };
+}
+
+function hexToBytes(hex: string): Uint8Array {
+  if (!/^[0-9a-fA-F]{64}$/.test(hex)) throw new Error("mlDsa65Attester: la semilla debe tener 64 caracteres hex.");
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
+  return out;
 }
 
 /** Firma ed25519 sobre `nirium-audit-v1:<content_sha256>`, la que verifica el nodo. */
@@ -526,6 +570,16 @@ export async function attestReceipt(
     signature: bytesToBase64(signature),
     ...(attester.id ? { id: attester.id } : {}),
   };
+}
+
+/** Firma post-cuántica del recibo con la llave ML-DSA-65 de la app, sobre el mismo enunciado. */
+export async function attestPqReceipt(
+  input: Pick<AuditAnchorInput, "hash" | "record">,
+  pqAttester: PqReceiptAttester,
+): Promise<PqAttestation> {
+  const sha = await receiptContentSha256(input);
+  const signature = await pqAttester.sign(new TextEncoder().encode(`nirium-audit-v1:${sha}`));
+  return { alg: "ml-dsa-65", key: bytesToBase64(pqAttester.publicKey), signature: bytesToBase64(signature) };
 }
 
 export function createNiriumAdapter(config: NiriumAdapterConfig) {
@@ -603,12 +657,19 @@ export function createNiriumAdapter(config: NiriumAdapterConfig) {
   async function anchorAuditRecord(input: AuditAnchorInput): Promise<{ cid: string } & Record<string, unknown>> {
     const agent =
       input.agent ?? (config.attester ? await attestReceipt(input, config.attester) : undefined);
+    const pq =
+      input.pq ?? (config.pqAttester ? await attestPqReceipt(input, config.pqAttester) : undefined);
+    // El nodo solo acepta `pq` junto a una firma ed25519, de la cuenta que registró la llave.
+    if (pq && !agent) {
+      throw new Error("anchorAuditRecord: la firma post-cuántica (pq) necesita `attester` o `agent` junto a ella.");
+    }
     const res = await baseFetch(`${agentBaseUrl}/api/audit/log`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         ...input,
         ...(agent ? { agent } : {}),
+        ...(pq ? { pq } : {}),
         network: isPubnet(network) ? "mainnet" : "testnet",
       }),
     });
@@ -621,6 +682,12 @@ export function createNiriumAdapter(config: NiriumAdapterConfig) {
     if (agent && out.attestedBy !== agent.key) {
       throw new Error(
         `audit/log no confirmó la firma de ${agent.key} (attestedBy: ${String(out.attestedBy)}).`,
+      );
+    }
+    // Lo mismo con la firma post-cuántica: sin pqAttested el recibo quedó sin el bloque pq.
+    if (pq && out.pqAttested !== true) {
+      throw new Error(
+        `audit/log ancló ${String(out.cid)} pero no confirmó la firma post-cuántica (sin pqAttested): ese recibo no lleva pq.`,
       );
     }
     return out;
