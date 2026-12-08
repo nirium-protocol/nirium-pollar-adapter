@@ -4,6 +4,14 @@ All notable changes to the `nirium-pollar-adapter` package are documented here.
 
 ## Unreleased
 
+## 0.7.1 - 2026-12-08
+
+README only, so npm shows the corrected text. The scope table and the AdapterFn section described the Treasury vault as "mainnet, invite-only". Treasury and Payouts were tested only with the Nirium team's own funds and discontinued on 30 Nov 2026, and were never part of this package (#46). The demo fix in pollar-xyz/pollar-apps#37 is now described as merged (28 Nov 2026), not awaiting review. No code change.
+
+## 0.7.0 - 2026-11-29
+
+`anchorOnTransactionSuccess()` takes `context` (or `contextDigestOnly`) so the receipt carries what the payer saw before paying, inside the signed record; with `context` set and nothing returned, nothing is anchored (`MissingReceiptContextError`). `createNiriumAdapter()` takes an `attester` (`keypairAttester()`) that signs every anchored record with the app's own key and throws if the node does not confirm it (#45).
+
 ## 0.6.6 - 2026-11-22
 
 README: said IPFS "cannot be deleted". Corrected: nobody can guarantee deletion from IPFS, because anyone with the CID may have kept a copy; the advice is unchanged (anchor hashes, not personal data). No code change.
