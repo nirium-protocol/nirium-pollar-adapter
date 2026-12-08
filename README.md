@@ -183,13 +183,15 @@ one doc to trust.
 | `agentBaseUrl` | box for the network | Nirium agent base URL |
 | `rpcUrl` | public RPC for the network | Soroban RPC |
 | `fetchImpl` | global `fetch` | for tests or runtimes without global fetch |
+| `attester` | - | your app's own Stellar key (`keypairAttester`); signs every anchored record. Never the user's key |
+| `pqAttester` | - | your app's post-quantum key (`mlDsa65Attester(seed)`); adds an ML-DSA-65 signature next to `attester` |
 
 Returns:
 
 - **`x402Fetch(url, init?)`**: fetch that pays on `402` and retries. Passes through untouched on `200`.
 - **`getPremiumSignals()`**: typed shortcut to the agent's paid signals endpoint. **Testnet only**: signals come from the autonomous loop, which does not run on the mainnet box; there the endpoint returns 501 without charging.
 - **`getPremiumMarket()`**: typed shortcut to the agent's paid market-state endpoint ($0.05). Works and charges on **both** networks, with no dependency on the autonomous loop.
-- **`anchorAuditRecord({ hash?, record?, txHash?, tag? })`**: anchors evidence to IPFS and returns the CID. No signature, no payment. Anchor **hashes, not personal data**: nobody can guarantee that something is deleted from IPFS, since anyone with the CID may have kept a copy.
+- **`anchorAuditRecord({ hash?, record?, txHash?, tag? })`**: anchors evidence to IPFS and returns the CID. No payment. Signed with your app's key when `attester` is set (and post-quantum too with `pqAttester`), unsigned otherwise. Anchor **hashes, not personal data**: nobody can guarantee that something is deleted from IPFS, since anyone with the CID may have kept a copy.
 - **`getCetesRate()`**: CETES rate as a number, no key required. It is **not a live reading**: today the agent serves a fixed value (5.57, read in June 2026 from app.etherfuse.com/b/cetes).
 
 ### `createPollarSigner(pollarClient, opts?)`
@@ -283,6 +285,10 @@ anchorOnTransactionSuccess(pollar, adapter, {
 Checked against `@pollar/core` 0.11.4 and 0.12.0 in CI.
 
 **Live check, 2026-11-01, testnet.** `examples/spike-19/anchor-on-success.mjs` logs in to a Pollar testnet app, sends 1 XLM through `pollar.sendPayment`, and anchors the receipt. Transaction [`95717202...b7b`](https://horizon-testnet.stellar.org/transactions/95717202be514ed0ae6d59d88c5950d79ff94b40dad709a430691ad6c4449b7b) (successful, ledger 5506358, 1 payment op) produced Audit Trail receipt [`QmboKKkuwck3zvRx2bqnzUdDFkrEtc1VUHo6rrzm9nyBtD`](https://gateway.pinata.cloud/ipfs/QmboKKkuwck3zvRx2bqnzUdDFkrEtc1VUHo6rrzm9nyBtD). The record holds only `chain`, `network`, `hash` and `observedAt`, and `content_sha256` equals the sha-256 of that record as sent. This is a Nirium self-test on testnet, not third-party use.
+
+**Post-quantum signature (`pqAttester`).** A receipt is kept for years, and its ed25519 signature is what a large quantum computer could forge one day. With `pqAttester: await mlDsa65Attester(seed)` next to `attester`, every anchored record also carries an ML-DSA-65 (NIST FIPS 204) signature over the same `nirium-audit-v1:<content_sha256>` statement, and `anchorAuditRecord()` throws if the node does not confirm it (`pqAttested`). Only the public key and the signature leave your server; the 32-byte seed never does. The signature counts only if your app's account (the `attester` key) registered that key before the receipt, once: `nirium pq register --key-env APP_RECEIPT_KEY --pq-seed-env APP_PQ_SEED` (nirium-cli 4.2.0+; only the account's first registration counts). `npx nirium-cli verify <cid> --require-pq` checks both signatures and the registration. `attestPqReceipt()` is exported to sign elsewhere. It protects the receipt, not the payment, and like `attester` it is your app's key, never the user's.
+
+**Live check, 2026-12-08, testnet.** A fresh app account registered its key ([`4be5bd33…0bee`](https://stellar.expert/explorer/testnet/tx/4be5bd338d31bdbd6c452ce3c1c52becb4927c08ee82a4895c2602662aae0bee)), `anchorAuditRecord()` with `attester` and `pqAttester` anchored [`Qmew6Mu2…wge`](https://nirium.xyz/verify?cid=Qmew6Mu21vXvCaG9Cn6xQ4NxeUoVL1Nez7R9GF1mJD4wge) with `pqAttested: true`, and `nirium verify --require-pq` passed. This is a Nirium self-test, not third-party use.
 
 ### Paying from a browser
 
