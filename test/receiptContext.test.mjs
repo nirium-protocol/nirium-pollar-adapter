@@ -13,6 +13,11 @@ import {
 
 const HASH = "c".repeat(64);
 const tick = () => new Promise((r) => setTimeout(r, 5));
+// For work that leaves the microtask queue (crypto.subtle): a fixed wait is a race.
+const until = async (done, ms = 2000) => {
+  const end = Date.now() + ms;
+  while (!done() && Date.now() < end) await tick();
+};
 const sha = (s) => createHash("sha256").update(s).digest("hex");
 
 function fakePollar() {
@@ -85,7 +90,8 @@ test("contextDigestOnly keeps the context private and binds its sha-256", async 
   const adapter = fakeAdapter();
   anchorOnTransactionSuccess(pollar, adapter, { context: async () => CTX, contextDigestOnly: true });
   pollar.emit({ step: "success", hash: HASH });
-  await tick();
+  await until(() => adapter.calls.length > 0);
+  assert.equal(adapter.calls.length, 1);
   const rec = adapter.calls[0].record;
   assert.equal(rec.context, undefined);
   assert.equal(rec.contextSha256, sha(JSON.stringify(CTX)));
