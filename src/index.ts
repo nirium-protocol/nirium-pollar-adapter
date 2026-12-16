@@ -15,7 +15,7 @@
 //   });
 //
 //   // Un fetch normal. El 402, la firma y el reintento pasan por debajo.
-//   const res  = await nirium.x402Fetch("https://nirium-agent-mainnet.fly.dev/api/v1/premium/signals");
+//   const res  = await nirium.x402Fetch("https://nirium-agent-mainnet.fly.dev/api/v1/premium/market");
 //   const data = await res.json();
 //
 // POR QUÉ ASÍ: x402 v2 NO es "manda una transferencia y enseña el hash". El
