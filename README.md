@@ -126,12 +126,11 @@ while holding **zero XLM** at every point. Pollar sponsors the account reserve
 and the trustline. The x402 facilitator sponsors the network fee and is the
 transaction source. The user never saw a key, a seed phrase or a gas prompt.
 
-Both proofs above paid `/premium/signals` ($0.02). Since 6-Aug-2026 that
-endpoint is **testnet only**: the mainnet agent box runs no autonomous loop,
-so a capability guard now returns 501 before any charge. The example above
-pays `/premium/market` ($0.05) instead, which has no such guard and still
-settles on mainnet today. The two linked transactions remain real; they are
-just no longer reproducible word for word with the current example.
+Both proofs above paid `/premium/signals` ($0.02). That endpoint closed on
+1 Dec 2026 and answers `410` on both networks without charging (checked 16
+Dec 2026). The example above pays `/premium/market` ($0.05) instead, which
+still settles on mainnet today. The two linked transactions remain real;
+they are just no longer reproducible word for word with the current example.
 
 ## Deferred funding (Pollar "Deferred mode")
 
@@ -189,7 +188,7 @@ one doc to trust.
 Returns:
 
 - **`x402Fetch(url, init?)`**: fetch that pays on `402` and retries. Passes through untouched on `200`.
-- **`getPremiumSignals()`**: typed shortcut to the agent's paid signals endpoint. **Testnet only**: signals come from the autonomous loop, which does not run on the mainnet box; there the endpoint returns 501 without charging.
+- **`getPremiumSignals()`**: typed shortcut to the agent's paid signals endpoint. **Closed:** the hosted signal feed closed on 1 Dec 2026, and the endpoint answers `410` on testnet and mainnet without charging, so this call throws. Kept so existing code still compiles; use `getPremiumMarket()`.
 - **`getPremiumMarket()`**: typed shortcut to the agent's paid market-state endpoint ($0.05). Works and charges on **both** networks, with no dependency on the autonomous loop.
 - **`anchorAuditRecord({ hash?, record?, txHash?, tag? })`**: anchors evidence to IPFS and returns the CID. No payment. Signed with your app's key when `attester` is set (and post-quantum too with `pqAttester`), unsigned otherwise. Anchor **hashes, not personal data**: nobody can guarantee that something is deleted from IPFS, since anyone with the CID may have kept a copy.
 - **`getCetesRate()`**: CETES rate as a number, no key required. It is **not a live reading**: today the agent serves a fixed value (5.57, read in June 2026 from app.etherfuse.com/b/cetes).

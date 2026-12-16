@@ -4,6 +4,10 @@ All notable changes to the `nirium-pollar-adapter` package are documented here.
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-16
+
+README only, so npm shows the corrected text. `getPremiumSignals()` and the note under the mainnet proofs said the signals endpoint works on testnet and answers `501` on mainnet. The hosted signal feed closed on 1 Dec 2026: the endpoint answers `410` on both networks without charging (checked live 16 Dec 2026), so the call throws. The usage comment at the top of `src/index.ts` now pays `/premium/market`. No behavior change.
+
 ## 0.8.0 - 2026-12-08
 
 `createNiriumAdapter()` takes `pqAttester` (from the new `mlDsa65Attester(seed)`): next to `attester`, every anchored record also carries an ML-DSA-65 signature over the same `nirium-audit-v1:<content_sha256>` statement, and `anchorAuditRecord()` throws if the node does not confirm `pqAttested`, or if `pq` comes without an ed25519 signature. `attestPqReceipt()` signs elsewhere, and `AuditAnchorInput` takes a ready-made `pq`. Register the key with `nirium pq register` (nirium-cli 4.2.0). Adds `@noble/post-quantum`, loaded only when `mlDsa65Attester()` runs. README: the options table lists `attester` and `pqAttester`, and `anchorAuditRecord()` no longer says "No signature". Live check on testnet: registration `4be5bd33…`, receipt `Qmew6Mu2…`, `verify --require-pq` passed.
