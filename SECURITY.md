@@ -51,7 +51,7 @@ Nirium's Soroban contracts, agent API and frontend are in scope of their own rep
 
 **Update, 2026-10-23 (checked against this repo's own README that day):** this section previously said the protocol "is currently deployed on Stellar Testnet only and uses test tokens with no monetary value" - that contradicted this README's own "live on Stellar mainnet" claim. The corrected picture:
 
-- **NiriumVault and the other Soroban contracts** (shipped in the `nirium-core` repo, not this one) remain **Stellar Testnet only**, audit-gated, no real funds ever reach them. A formal third-party audit is planned for Month 3 of operations (Soroban layer via SCF Audit Bank; API/server layer independently funded).
+- **NiriumVault and the other Soroban contracts** (shipped in the `nirium-core` repo, not this one) remain **Stellar Testnet only**, audit-gated, no real funds ever reach them. They will not go to mainnet without an independent audit, and none is scheduled today. **Update, 2026-12-24:** this line said an audit was planned for "Month 3 of operations"; that plan is no longer current.
 - **This adapter's payment and audit-anchoring surfaces run against mainnet** (last x402 payment through Nirium's mainnet endpoint settled on 29 Sep 2026, last Audit Trail anchor on 12 Nov 2026), none of it custodied by a Nirium-held key: the x402 settlement and audit-trail anchoring this package wraps run against Nirium's mainnet agent, signed by the user's own Pollar wallet or keypair (see this README's "Verify it end-to-end today" section for the transaction hashes).
 
 **Internal security review (May 2026):** a self-assessment by the team, not a third-party audit or certification. **Update, 2026-10-12:** this line previously reported an aggregate score ("83/83 vectors PASS, 0 critical, 0 high"). A pass count from our own checklist is not an independent rating, so it is no longer shown. Full report: [INTERNAL_SECURITY_AUDIT.md](https://github.com/nirium-protocol/nirium-core/blob/main/INTERNAL_SECURITY_AUDIT.md) (that file lives in the `nirium-core` repo, not this one).
@@ -83,8 +83,8 @@ We appreciate the security research community's efforts. Reporters of valid secu
 
 - **Security issues:** niriumprotocol@gmail.com
 - **General inquiries:** niriumprotocol@gmail.com
-- **Twitter/X:** [@Niriumstellar](https://x.com/Niriumstellar)
+- **Twitter/X:** [@niriumprotocol](https://x.com/niriumprotocol)
 
 ---
 
-*This security policy is effective as of May 12, 2026.*
+*This security policy is effective as of May 12, 2026. Last updated December 24, 2026.*
