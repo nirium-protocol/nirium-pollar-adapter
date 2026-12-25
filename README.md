@@ -110,7 +110,7 @@ Against mainnet (spends real USDC, $0.05 per call), opt in explicitly:
 NIRIUM_DEMO_SECRET=S… NIRIUM_NETWORK=stellar:pubnet node examples/pay-with-keypair.mjs
 ```
 
-Verified on mainnet (27 Jul 2026): payment [`25ebaf9a…`](https://stellar.expert/explorer/public/tx/25ebaf9aa7e72c1c3edcc43a1c18aaa102c12eee42c57e02fed4fda79af6605d) settled, evidence anchored at [`QmZiwxidm…`](https://gateway.pinata.cloud/ipfs/QmZiwxidm7pcTqNufxzFyUc7qJrCRN2TKRNwcXkg7vUUwR).
+Verified on mainnet (27 Jul 2026): payment [`25ebaf9a…`](https://stellar.expert/explorer/public/tx/25ebaf9aa7e72c1c3edcc43a1c18aaa102c12eee42c57e02fed4fda79af6605d) settled, evidence anchored at [`QmZiwxidm…`](https://nirium.xyz/verify?cid=QmZiwxidm7pcTqNufxzFyUc7qJrCRN2TKRNwcXkg7vUUwR).
 
 Swapping to a Pollar wallet is one line:
 
@@ -283,7 +283,7 @@ anchorOnTransactionSuccess(pollar, adapter, {
 
 Checked against `@pollar/core` 0.11.4 and 0.12.0 in CI.
 
-**Live check, 2026-11-01, testnet.** `examples/spike-19/anchor-on-success.mjs` logs in to a Pollar testnet app, sends 1 XLM through `pollar.sendPayment`, and anchors the receipt. Transaction [`95717202...b7b`](https://horizon-testnet.stellar.org/transactions/95717202be514ed0ae6d59d88c5950d79ff94b40dad709a430691ad6c4449b7b) (successful, ledger 5506358, 1 payment op) produced Audit Trail receipt [`QmboKKkuwck3zvRx2bqnzUdDFkrEtc1VUHo6rrzm9nyBtD`](https://gateway.pinata.cloud/ipfs/QmboKKkuwck3zvRx2bqnzUdDFkrEtc1VUHo6rrzm9nyBtD). The record holds only `chain`, `network`, `hash` and `observedAt`, and `content_sha256` equals the sha-256 of that record as sent. This is a Nirium self-test on testnet, not third-party use.
+**Live check, 2026-11-01, testnet.** `examples/spike-19/anchor-on-success.mjs` logs in to a Pollar testnet app, sends 1 XLM through `pollar.sendPayment`, and anchors the receipt. Transaction [`95717202...b7b`](https://horizon-testnet.stellar.org/transactions/95717202be514ed0ae6d59d88c5950d79ff94b40dad709a430691ad6c4449b7b) (successful, ledger 5506358, 1 payment op) produced Audit Trail receipt [`QmboKKkuwck3zvRx2bqnzUdDFkrEtc1VUHo6rrzm9nyBtD`](https://nirium.xyz/verify?cid=QmboKKkuwck3zvRx2bqnzUdDFkrEtc1VUHo6rrzm9nyBtD). The record holds only `chain`, `network`, `hash` and `observedAt`, and `content_sha256` equals the sha-256 of that record as sent. This is a Nirium self-test on testnet, not third-party use.
 
 **Post-quantum signature (`pqAttester`).** A receipt is kept for years, and its ed25519 signature is what a large quantum computer could forge one day. With `pqAttester: await mlDsa65Attester(seed)` next to `attester`, every anchored record also carries an ML-DSA-65 (NIST FIPS 204) signature over the same `nirium-audit-v1:<content_sha256>` statement, and `anchorAuditRecord()` throws if the node does not confirm it (`pqAttested`). Only the public key and the signature leave your server; the 32-byte seed never does. The signature counts only if your app's account (the `attester` key) registered that key before the receipt, once: `nirium pq register --key-env APP_RECEIPT_KEY --pq-seed-env APP_PQ_SEED` (nirium-cli 4.2.0+; only the account's first registration counts). `npx nirium-cli verify <cid> --require-pq` checks both signatures and the registration. `attestPqReceipt()` is exported to sign elsewhere. It protects the receipt, not the payment, and like `attester` it is your app's key, never the user's.
 
