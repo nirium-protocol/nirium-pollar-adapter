@@ -71,7 +71,7 @@ test("the real PollarClient exposes signAuthEntry and getAuthState, so canSignX4
 test("a logged-out real client gives createPollarSigner a clear error, not a crash", () => {
   const client = realClient();
   assert.equal(client.getAuthState().step, "idle");
-  assert.throws(() => createPollarSigner(client).address, /No hay wallet conectada en Pollar/);
+  assert.throws(() => createPollarSigner(client).address, /No wallet is connected in Pollar/);
 });
 
 test("createPollarSigner drives a real PollarClient instance: reads the session wallet and calls signAuthEntry(xdr, { validUntilLedger })", async () => {

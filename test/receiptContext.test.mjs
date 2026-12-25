@@ -140,5 +140,5 @@ test("with an attester, every anchor is signed and the node must confirm the key
 test("if the node does not confirm the signing key, anchorAuditRecord throws", async () => {
   const kp = Keypair.random();
   const { adapter } = adapterWithFetch(kp, () => ({ cid: "QmY" }));
-  await assert.rejects(() => adapter.anchorAuditRecord({ record: { hash: HASH } }), /no confirmó la firma/);
+  await assert.rejects(() => adapter.anchorAuditRecord({ record: { hash: HASH } }), /did not confirm the signature/);
 });

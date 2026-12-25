@@ -57,7 +57,7 @@ test("pqAttester without attester throws before sending anything", async () => {
   const adapter = createNiriumAdapter({
     signer, agentBaseUrl: "http://agent.test", fetchImpl, pqAttester: await mlDsa65Attester(SEED),
   });
-  await assert.rejects(() => adapter.anchorAuditRecord({ record: RECORD }), /necesita `attester`/);
+  await assert.rejects(() => adapter.anchorAuditRecord({ record: RECORD }), /needs `attester`/);
   assert.equal(bodies.length, 0);
 });
 
@@ -68,7 +68,7 @@ test("if the node does not confirm pqAttested, anchorAuditRecord throws", async 
     signer, agentBaseUrl: "http://agent.test", fetchImpl,
     attester: keypairAttester(kp), pqAttester: await mlDsa65Attester(SEED),
   });
-  await assert.rejects(() => adapter.anchorAuditRecord({ record: RECORD }), /no confirmó la firma post-cuántica/);
+  await assert.rejects(() => adapter.anchorAuditRecord({ record: RECORD }), /did not confirm the post-quantum signature/);
 });
 
 test("attestPqReceipt signs the hash form the same way the node checks it", async () => {
