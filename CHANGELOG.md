@@ -4,6 +4,14 @@ All notable changes to the `nirium-pollar-adapter` package are documented here.
 
 ## Unreleased
 
+## 0.8.2 - 2026-12-25
+
+- **Errors are in English.** They were in Spanish, along with the help your editor shows. If your code matches the text of an error, update it. Error classes, `code` and `status` are the same.
+- `getPremiumSignals()` is marked as deprecated. Its endpoint closed on 1 Dec 2026.
+- The README is shorter and starts on testnet. It said that `getCetesRate()` returns 5.57: it is a value we update by hand, 5.55 today.
+- `examples/pay-with-keypair.mjs` signs its receipt, and `examples/spike-19/spike.mjs` pays the market endpoint, because the signals one is closed.
+- No other change in behavior.
+
 ## 0.8.1 - 2026-12-16
 
 README only, so npm shows the corrected text. `getPremiumSignals()` and the note under the mainnet proofs said the signals endpoint works on testnet and answers `501` on mainnet. The hosted signal feed closed on 1 Dec 2026: the endpoint answers `410` on both networks without charging (checked live 16 Dec 2026), so the call throws. The usage comment at the top of `src/index.ts` now pays `/premium/market`. No behavior change.

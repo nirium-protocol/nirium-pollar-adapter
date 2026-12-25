@@ -1,59 +1,45 @@
-// ───────────────────────────────────────────────────────────────────────────
-// Ejemplo: pagar un endpoint x402 de Nirium con una llave Stellar cualquiera.
-//
-// Sirve para verificar el adapter END-TO-END sin depender de Pollar: el signer
-// es enchufable, así que aquí usamos un signer ed25519 estándar. El día que
-// Pollar exponga signAuthEntry, se cambia UNA línea:
+// Pays Nirium's x402 test endpoint and anchors a signed receipt, with a plain Stellar key.
+// It shows the adapter working end to end without Pollar. With a Pollar wallet, only the
+// signer changes:
 //
 //   -  const signer = createEd25519Signer(secret, network);
-//   +  const signer = createPollarSigner(pollarClient);
+//   +  const signer = createPollarSigner(pollarClient, { network });
 //
-// Uso (default = testnet, seguro, sin gasto real):
+// Testnet, 0.05 test USDC:
 //   NIRIUM_DEMO_SECRET=S... node examples/pay-with-keypair.mjs
 //
-// Contra mainnet (gasta USDC REAL, 0.05 por llamada a market) — opt-in explícito:
+// Mainnet, 0.05 real USDC per run. You have to ask for it:
 //   NIRIUM_DEMO_SECRET=S... NIRIUM_NETWORK=stellar:pubnet node examples/pay-with-keypair.mjs
-//
-// Update, 2026-10-24: el default de este archivo era "stellar:pubnet" —
-// quien corriera el primer comando de uso tal cual, sin leer el resto del
-// comentario, gastaba USDC real sin darse cuenta. El default ahora es
-// testnet; pubnet pide la variable de entorno a propósito.
-//
-// Usa getPremiumMarket(), no getPremiumSignals(): desde el 6-ago-2026 el box
-// de mainnet responde 501 a /premium/signals ANTES de cobrar (no hay loop
-// autónomo ahí que produzca señales) — con signals este ejemplo fallaría en
-// el paso 1/2 usando su propio default de red.
-// ───────────────────────────────────────────────────────────────────────────
 
+import { Keypair } from "@stellar/stellar-sdk";
 import { createEd25519Signer } from "@x402/stellar";
-import { createNiriumAdapter } from "../dist/index.js";
+import { createNiriumAdapter, keypairAttester } from "../dist/index.js";
 
 const secret = process.env.NIRIUM_DEMO_SECRET;
 if (!secret) {
-  console.error("Falta NIRIUM_DEMO_SECRET (llave secreta Stellar S...).");
+  console.error("Set NIRIUM_DEMO_SECRET to a Stellar secret key (S...) that holds USDC.");
   process.exit(1);
 }
 
 const network = process.env.NIRIUM_NETWORK ?? "stellar:testnet";
 const signer = createEd25519Signer(secret, network);
-const nirium = createNiriumAdapter({ signer, network });
-
-console.log(`red     : ${network}`);
-console.log(`pagador : ${signer.address}`);
-console.log(`agente  : ${nirium.agentBaseUrl}`);
-
-// 1) x402 — el 402, la firma del auth entry y el reintento pasan por debajo.
-console.log("\n[1/2] pagando /api/v1/premium/market (0.05 USDC)…");
-const market = await nirium.getPremiumMarket();
-console.log("      OK — respuesta:", JSON.stringify(market).slice(0, 220));
-
-// 2) Audit Trail — software-only, sin firma ni pago.
-console.log("\n[2/2] anclando evidencia en IPFS…");
-const anchor = await nirium.anchorAuditRecord({
-  record: { source: "pollar-adapter-example", paidResource: "premium/market", at: new Date().toISOString() },
-  tag: "adapter-e2e",
+const nirium = createNiriumAdapter({
+  signer,
+  network,
+  // In your app this is the app's own key, not the user's. Here one key does both.
+  attester: keypairAttester(Keypair.fromSecret(secret), "pollar-adapter-example"),
 });
-console.log("      OK — CID:", anchor.cid ?? JSON.stringify(anchor).slice(0, 200));
 
-const rate = await nirium.getCetesRate();
-console.log("\ntasa CETES de referencia:", rate ?? "n/d");
+console.log(`network: ${network}`);
+console.log(`payer:   ${signer.address}`);
+
+// 1) Pay. The 402, the signature and the retry happen underneath.
+const market = await nirium.getPremiumMarket();
+console.log("paid:   ", JSON.stringify(market).slice(0, 120));
+
+// 2) Anchor what the ledger doesn't say: what the payment was for.
+const receipt = await nirium.anchorAuditRecord({
+  record: { purpose: "adapter example", resource: "premium/market", at: new Date().toISOString() },
+  tag: "adapter-example",
+});
+console.log(`receipt: https://nirium.xyz/verify?cid=${receipt.cid}`);

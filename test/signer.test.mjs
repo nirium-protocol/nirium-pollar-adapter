@@ -99,7 +99,7 @@ test("signer.address falls back through pollar.address, walletAddress, then the 
 test("signer.address throws a clear error when no wallet is connected anywhere", () => {
   assert.throws(
     () => createPollarSigner({}).address,
-    /No hay wallet conectada en Pollar/,
+    /No wallet is connected in Pollar/,
   );
 });
 
@@ -107,7 +107,7 @@ test("signAuthEntry throws MISSING_SIGN_AUTH_ENTRY when the client predates @pol
   const signer = createPollarSigner({ address: SIGNER_ADDRESS });
   await assert.rejects(
     () => signer.signAuthEntry("anything", {}),
-    /no expone signAuthEntry\(\)/,
+    /doesn't expose signAuthEntry\(\)/,
   );
 });
 
@@ -157,7 +157,7 @@ test("signAuthEntry (preimage path): rejects when Pollar signs with a different 
   const signer = createPollarSigner(pollar);
   await assert.rejects(
     () => signer.signAuthEntry(preimageXdr, {}),
-    /firmó con expiración 1000 en vez de 4242/,
+    /signed with expiry 1000 instead of 4242/,
   );
 });
 
@@ -165,12 +165,12 @@ test("signAuthEntry propagates Pollar's own error status instead of a generic fa
   const { xdr: preimageXdr } = buildPreimage();
   const pollar = {
     address: SIGNER_ADDRESS,
-    signAuthEntry: async () => ({ status: "error", details: "usuario canceló la firma" }),
+    signAuthEntry: async () => ({ status: "error", details: "user cancelled" }),
   };
   const signer = createPollarSigner(pollar);
   await assert.rejects(
     () => signer.signAuthEntry(preimageXdr, {}),
-    /Pollar rechazó la firma.*usuario canceló la firma/,
+    /Pollar refused to sign.*user cancelled/,
   );
 });
 
@@ -183,7 +183,7 @@ test("signAuthEntry rejects when Pollar's response has no signedAuthEntry at all
   const signer = createPollarSigner(pollar);
   await assert.rejects(
     () => signer.signAuthEntry(preimageXdr, {}),
-    /no devolvió signedAuthEntry/,
+    /did not return signedAuthEntry/,
   );
 });
 

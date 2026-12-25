@@ -19,7 +19,7 @@ test("activateWallet rejects a malformed publicKey before calling fetch", async 
   };
   await assert.rejects(
     () => activateWallet("not-a-real-address", { secretKey: "sec_testnet_x", fetchImpl }),
-    /no es una dirección Stellar G/,
+    /is not a valid Stellar G/,
   );
   assert.equal(fetchCalled, false);
 });

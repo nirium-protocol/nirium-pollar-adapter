@@ -122,13 +122,13 @@ async function main() {
     agentBaseUrl: "https://nirium-agent.fly.dev",
   });
 
-  console.log("Requesting /api/v1/premium/signals (expect 402, then auto-pay + retry)...");
-  // Using x402Fetch directly (not the getPremiumSignals() shortcut) so we can
+  console.log("Requesting /api/v1/premium/market (expect 402, then auto-pay + retry)...");
+  // Using x402Fetch directly (not the getPremiumMarket() shortcut) so we can
   // inspect the raw response headers — the settlement tx hash comes from
   // @x402/express's own machinery, not from Nirium's code, and the exact
   // header name isn't pinned down anywhere in this repo. Log everything and
   // find it empirically rather than guessing a header key.
-  const res = await nirium.x402Fetch(`${nirium.agentBaseUrl}/api/v1/premium/signals`);
+  const res = await nirium.x402Fetch(`${nirium.agentBaseUrl}/api/v1/premium/market`);
   console.log("Response status:", res.status);
   console.log("Response headers:");
   for (const [key, value] of res.headers.entries()) {
