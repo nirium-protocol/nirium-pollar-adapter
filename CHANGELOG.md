@@ -4,6 +4,8 @@ All notable changes to the `nirium-pollar-adapter` package are documented here.
 
 ## Unreleased
 
+- The package now ships a `NOTICE` file with the credit to keep.
+
 ## 0.8.2 - 2026-12-25
 
 - **Errors are in English.** They were in Spanish, along with the help your editor shows. If your code matches the text of an error, update it. Error classes, `code` and `status` are the same.

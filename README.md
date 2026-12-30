@@ -236,4 +236,4 @@ Pollar's [x402 guide](https://docs.pollar.xyz/docs/guides/x402-payments) uses th
 - [`nirium`](https://github.com/nirium-protocol/nirium): the SDK, the CLI and the MCP server, for apps that don't use Pollar
 - [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
 
-Apache-2.0, see [LICENSE](LICENSE).
+Apache-2.0, see [LICENSE](LICENSE). You can use, change and share this code and its docs. When you share them, changed or not, keep the license and the credit in [NOTICE](NOTICE).
